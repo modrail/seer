@@ -670,6 +670,36 @@ class AdjudicateInputTests(unittest.TestCase):
         admitted = set(re.findall(r"github\.event\.action == '(\w+)'", job_if))
         self.assertEqual(admitted - accepted, {"edited"})
 
+    def credential(self, host):
+        """Ask Git for a login with only the settings of the review step."""
+        adjudicate = WORKFLOW.split("- id: adjudicate", 1)[1].split("\n            - ", 1)[0]
+        settings = dict(re.findall(r'^ +(GIT_CONFIG_\w+): "?([^"\n]*)"?$', adjudicate, re.MULTILINE))
+        with tempfile.TemporaryDirectory() as directory:
+            stub = Path(directory) / "gh"
+            stub.write_text(
+                '#!/bin/sh\n[ "$*" = "auth git-credential get" ] || exit 1\n'
+                'echo username=x-access-token\necho "password=$GH_TOKEN"\n'
+            )
+            stub.chmod(0o755)
+            return subprocess.run(
+                ["git", "credential", "fill"], input=f"protocol=https\nhost={host}\n\n",
+                env={"PATH": f"{directory}:/usr/bin:/bin", "HOME": directory, "GH_TOKEN": "app-token",
+                     "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_GLOBAL": "/dev/null",
+                     "GIT_CONFIG_SYSTEM": "/dev/null", **settings},
+                cwd=directory, text=True, capture_output=True, check=False,
+            )
+
+    def test_the_action_can_fetch_a_private_repository(self):
+        # The first private consumer on 2026-12-24: the action fetches the pull
+        # request branch itself. The checkout keeps no login, so Git stopped
+        # with "could not read Username for 'https://github.com'".
+        self.assertIn("password=app-token", self.credential("github.com").stdout)
+        self.assertNotEqual(self.credential("example.com").returncode, 0)
+
+    def test_the_checkout_leaves_no_login_on_disk(self):
+        checkout = WORKFLOW.split("- uses: actions/checkout@", 1)[1].split("\n            - ", 1)[0]
+        self.assertIn("persist-credentials: false", checkout)
+
 
 class DispatchStepTests(BlockRunner):
     def test_round_start_is_recorded_before_the_model_call(self):

@@ -71,6 +71,7 @@ The default cascade needs no Bugbot token.
 ## Operating constraints
 
 - `claude-code-action` accepts `track_progress` only on `opened`, `synchronize`, `ready_for_review`, and `reopened`, and fails the step on any other event. Rounds also start on the review label and on a body edit that acts as a push, so the flag is set only for those four events.
+- `claude-code-action` fetches the pull request and base branches itself, and the checkout keeps no login. The review step therefore gives Git a credential helper through its environment. Without it, every round in a private repository fails before the model call.
 - The hosted runner's `gh` predates `--slurp`: paginate with per-page `--jq` arrays merged through `jq -s 'add'`.
 - A failed cascade or Bugbot dispatch preserves its request. Repair the cause, then rerun the failed workflow on the final head.
 - A failed or uncertain consumption can follow a successful dispatch. Inspect existing downstream runs or summon comments before retrying.

@@ -151,7 +151,7 @@ jobs:
                   labels=$(gh api --paginate "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels?per_page=100" \
                       --jq '[.[].name]' | jq -s -r 'add // [] | .[]') \
                       || { echo "could not read the live labels; rerun the check"; exit 1; }
-                  if printf '%s\n' "$labels" | grep -qx 'skip:runeseer'; then
+                  if grep -qx 'skip:runeseer' <<<"$labels"; then
                       reason="The skip:runeseer label excludes this change from automated correctness review."
                       echo "skip=true" >> "$GITHUB_OUTPUT"
                       echo "reason=$reason" >> "$GITHUB_OUTPUT"
@@ -909,6 +909,14 @@ jobs:
             - id: adjudicate
               if: steps.scope.outputs.skip == 'false' && steps.ledger.outputs.base_reset != 'true' && steps.controller.outputs.stand_down != 'true'
               uses: anthropics/claude-code-action@be7b93b1907a4abad570368f3c74b6fe3807510b # v1
+              # The action fetches the pull request and base branches itself,
+              # and the checkout keeps no login. A public repository answers
+              # without one. For a private one, Git asks gh, which reads the
+              # GH_TOKEN the action sets. Nothing is written to disk.
+              env:
+                  GIT_CONFIG_COUNT: "1"
+                  GIT_CONFIG_KEY_0: "credential.https://github.com.helper"
+                  GIT_CONFIG_VALUE_0: "!gh auth git-credential"
               with:
                   claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
                   github_token: ${{ steps.runeseer.outputs.token }}
@@ -1757,7 +1765,7 @@ jobs:
                   labels_to_consume=()
                   for label in $LABELS_CONSUMED; do
                       name=$(printf '%s' "$label" | sed 's/%3A/:/g')
-                      if printf '%s\n' "$initial_labels" | grep -Fqx "$name"; then
+                      if grep -Fqx "$name" <<<"$initial_labels"; then
                           labels_to_consume+=("$label")
                       fi
                   done
@@ -1810,7 +1818,7 @@ jobs:
                   fi
                   for label in "${labels_to_consume[@]}"; do
                       name=$(printf '%s' "$label" | sed 's/%3A/:/g')
-                      if printf '%s\n' "$remaining" | grep -Fqx "$name"; then
+                      if grep -Fqx "$name" <<<"$remaining"; then
                           echo "Could not consume the review label: $name"
                           exit 1
                       fi
@@ -1982,7 +1990,7 @@ jobs:
                           return 1
                       fi
                       present=false
-                      printf '%s\n' "$labels" | grep -Fqx "$LABEL_RUNE_BLOCKED" && present=true
+                      grep -Fqx "$LABEL_RUNE_BLOCKED" <<<"$labels" && present=true
                       [ "$present" = "$expected" ] || {
                           echo "The issue:rune label state is incorrect."
                           return 1
@@ -2260,7 +2268,7 @@ jobs:
                   labels=$(gh api --paginate "repos/$REPO/issues/$PR/labels?per_page=100" \
                       --jq '[.[].name]' | jq -s -r 'add // [] | .[]') \
                       || { echo "could not read the live labels; rerun the check"; exit 1; }
-                  if printf '%s\n' "$labels" | grep -qx 'ignore:runeseer'; then
+                  if grep -qx 'ignore:runeseer' <<<"$labels"; then
                       echo "ignore:runeseer present; any findings stand as a record and no longer hold the merge."
                       if [ -f runeseer-verdict.json ]; then
                           jq -c '{verdict, count, sha, restart}' runeseer-verdict.json || true
