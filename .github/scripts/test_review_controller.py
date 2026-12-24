@@ -51,7 +51,7 @@ gh() {
         *'mutation('*)
             printf '%s\n' "$request" >> "$POSTED"
             response='{"data":{"resolveReviewThread":{"thread":{"isResolved":true}}}}' ;;
-        *'repos/runedeck/seer/contents/.github/lanes.json'*)
+        *'repos/modrail/seer/contents/.github/lanes.json'*)
             printf '%s\n' "$LANE_TABLE"; return 0 ;;
         *'/contents/.github/lanes.json'*)
             if [ "${MOCK_CONSUMER_LANES:-present}" = "missing" ]; then
@@ -178,7 +178,7 @@ class BlockRunner(unittest.TestCase):
             formatter.write_bytes((SCRIPTS / "runeseer_summary.py").read_bytes())
             formatter.chmod(0o555)
             env.update(
-                REPO="runedeck/example", PR="7", HEAD_SHA=HEAD, BASE_SHA=BASE, RUN_ID="4242",
+                REPO="modrail/example", PR="7", HEAD_SHA=HEAD, BASE_SHA=BASE, RUN_ID="4242",
                 DEFAULT_BRANCH="main", PREV_SHA="", PAID_ROUNDS="0", SCOPE_SKIPPED="false",
                 LEDGER_ONLY="false", GH_TOKEN="workflow-fixture", REVIEWER_LOGIN="runeseer[bot]",
                 RUNESEER_FORMATTER=str(formatter), RUNESEER_LANES=str(lanes_dir),
@@ -301,8 +301,8 @@ class ControllerStepTests(BlockRunner):
             env_extra={"MOCK_CONSUMER_LANES": "missing"},
         )
         self.assertEqual(run.returncode, 0, run.result.stderr)
-        self.assertIn("has no .github/lanes.json; using runedeck/seer@", run.result.stdout)
-        self.assertIn("repos/runedeck/seer/contents/.github/lanes.json?ref=" + "f" * 40, run.trace)
+        self.assertIn("has no .github/lanes.json; using modrail/seer@", run.result.stdout)
+        self.assertIn("repos/modrail/seer/contents/.github/lanes.json?ref=" + "f" * 40, run.trace)
         # The table was read: the ledger carries a status for every expected lane.
         self.assertEqual(set(run.ledger["lanes"]), {"codex", "cursor", "coderabbit", "macroscope", "runeseer"})
 
@@ -803,7 +803,7 @@ class MirrorTests(BlockRunner):
                           comments=self.verdict_comment(), threads=[thread("PRRT_late", "cursor", 9)])
         self.assertEqual(run.returncode, 1)
         self.assertIn("a review thread arrived after the ledger was built", run.stdout)
-        self.assertIn("-X PUT repos/runedeck/example/pulls/7/reviews/31/dismissals", run.posted)
+        self.assertIn("-X PUT repos/modrail/example/pulls/7/reviews/31/dismissals", run.posted)
 
     def test_body_edit_and_generation_move_stale_the_approval(self):
         edited = self.mirror(review_result="skipped", ledger=recorded_ledger(), reviews=self.approval(),

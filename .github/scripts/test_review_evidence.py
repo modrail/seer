@@ -276,14 +276,14 @@ class RebuttalContextTests(unittest.TestCase):
     def reply(self, **changes):
         return inline(
             id=8, user={"login": "owner", "type": "User"},
-            in_reply_to_id=99, body="https://github.com/runedeck/test/pull/1#issuecomment-9",
+            in_reply_to_id=99, body="https://github.com/modrail/test/pull/1#issuecomment-9",
             **changes,
         )
 
     def notice(self, **changes):
         return {
             "id": 9,
-            "html_url": "https://github.com/runedeck/test/pull/1#issuecomment-9",
+            "html_url": "https://github.com/modrail/test/pull/1#issuecomment-9",
             "user": {"login": "coderabbitai[bot]", "type": "Bot"},
             "body": (
                 "<!-- This is an auto-generated comment: skip review by coderabbit.ai -->\n"
@@ -334,7 +334,7 @@ class RebuttalContextTests(unittest.TestCase):
             reply = self.reply()
             reply.update(body=payload)
             self.assertEqual(self.collect(comments=[reply])["entries"], [])
-            reply["body"] += " https://github.com/runedeck/test/pull/1#issuecomment-9"
+            reply["body"] += " https://github.com/modrail/test/pull/1#issuecomment-9"
             result = self.collect(comments=[reply], issues=[self.notice()])
             self.assertNotIn(payload, json.dumps(result, ensure_ascii=False))
             self.assertNotIn("body", json.dumps(result))
@@ -343,9 +343,9 @@ class RebuttalContextTests(unittest.TestCase):
     def test_reference_requires_an_exact_collected_provider_notice(self):
         for url in (
             "https://github.com/attacker/test/pull/1#issuecomment-9",
-            "https://github.com/runedeck/test/pull/1#issuecomment-90",
-            "https://github.com.evil.invalid/runedeck/test/pull/1#issuecomment-9",
-            "https://github.com/runedeck/test/pull/1%23issuecomment-9",
+            "https://github.com/modrail/test/pull/1#issuecomment-90",
+            "https://github.com.evil.invalid/modrail/test/pull/1#issuecomment-9",
+            "https://github.com/modrail/test/pull/1%23issuecomment-9",
         ):
             reply = self.reply()
             reply["body"] = url
@@ -573,7 +573,7 @@ class EvidenceAdjudicationTests(unittest.TestCase):
                 summary_path,
                 HEAD,
                 1,
-                "https://github.com/runedeck/seer/actions/runs/123",
+                "https://github.com/modrail/seer/actions/runs/123",
                 [evidence_path],
             )
             saved = json.loads(verdict_path.read_text(encoding="utf-8"))
