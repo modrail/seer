@@ -268,7 +268,7 @@ DISPATCH = step_block(WORKFLOW, "- id: dispatch", "\n            - id: adjudicat
 PREVALIDATE = step_block(WORKFLOW, "- id: prevalidate", "\n            # The model writes findings.")
 RESOLVE = step_block(WORKFLOW, "- id: resolve", "\n            # The publisher verifies")
 GATE = step_block(WORKFLOW, "- name: Verdict gates the check", "\n            # Metrics:")
-MIRROR = step_block(ENTRY, "review-context:", "\nEND-OF-FILE")
+MIRROR = step_block(ENTRY, "- name: Pull request\n", "\nEND-OF-FILE")
 
 
 class ControllerStepTests(BlockRunner):
