@@ -20,7 +20,7 @@ SUMMARY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SUMMARY)
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
-RUN_URL = "https://github.com/runedeck/seer/actions/runs/123"
+RUN_URL = "https://github.com/modrail/seer/actions/runs/123"
 BASE = "abcdef0123456789abcdef0123456789abcdef01"
 BODY = f"<!-- runeseer-review -->\n<!-- runeseer-verdict sha={SHA} base={BASE} round=1 verdict=clean -->\n**Looks good.** The change is correct."
 
@@ -936,13 +936,13 @@ class SummaryTests(unittest.TestCase):
         run_gh.side_effect = [read, live, read, write]
 
         action, comment_id = SUMMARY.publish_summary(
-            BODY, "runedeck/seer", 7, "runeseer[bot]"
+            BODY, "modrail/seer", 7, "runeseer[bot]"
         )
 
         self.assertEqual(action, "updated")
         self.assertEqual(comment_id, 9)
         self.assertIn(
-            "repos/runedeck/seer/issues/comments/9", run_gh.call_args_list[3].args[0]
+            "repos/modrail/seer/issues/comments/9", run_gh.call_args_list[3].args[0]
         )
 
     @patch.object(SUMMARY, "run_gh")
@@ -978,10 +978,10 @@ class SummaryTests(unittest.TestCase):
         )
         run_gh.side_effect = [read, live, read, write]
 
-        SUMMARY.publish_summary(BODY, "runedeck/seer", 7, "runeseer[bot]")
+        SUMMARY.publish_summary(BODY, "modrail/seer", 7, "runeseer[bot]")
 
         self.assertIn(
-            "repos/runedeck/seer/issues/comments/2", run_gh.call_args_list[3].args[0]
+            "repos/modrail/seer/issues/comments/2", run_gh.call_args_list[3].args[0]
         )
 
     @patch.object(SUMMARY, "run_gh")
@@ -1011,7 +1011,7 @@ class SummaryTests(unittest.TestCase):
         with self.assertRaises(SUMMARY.SummaryError):
             SUMMARY.publish_summary(
                 BODY.replace("round=1", "round=4"),
-                "runedeck/seer",
+                "modrail/seer",
                 7,
                 "runeseer[bot]",
             )
@@ -1042,13 +1042,13 @@ class SummaryTests(unittest.TestCase):
         run_gh.side_effect = [read, live, read, write]
 
         action, comment_id = SUMMARY.publish_summary(
-            candidate, "runedeck/seer", 7, "runeseer[bot]"
+            candidate, "modrail/seer", 7, "runeseer[bot]"
         )
 
         self.assertEqual(action, "updated")
         self.assertEqual(comment_id, 9)
         self.assertIn(
-            "repos/runedeck/seer/issues/comments/9", run_gh.call_args_list[3].args[0]
+            "repos/modrail/seer/issues/comments/9", run_gh.call_args_list[3].args[0]
         )
 
     @patch.object(SUMMARY, "run_gh")
@@ -1068,13 +1068,13 @@ class SummaryTests(unittest.TestCase):
         run_gh.side_effect = [read, live, write]
 
         action, comment_id = SUMMARY.publish_summary(
-            BODY, "runedeck/seer", 7, "runeseer[bot]"
+            BODY, "modrail/seer", 7, "runeseer[bot]"
         )
 
         self.assertEqual(action, "created")
         self.assertEqual(comment_id, 9)
         self.assertIn(
-            "repos/runedeck/seer/issues/7/comments", run_gh.call_args_list[2].args[0]
+            "repos/modrail/seer/issues/7/comments", run_gh.call_args_list[2].args[0]
         )
 
     @patch.object(SUMMARY, "run_gh")
@@ -1091,14 +1091,14 @@ class SummaryTests(unittest.TestCase):
         run_gh.return_value = read
 
         with self.assertRaises(SUMMARY.SummaryError):
-            SUMMARY.publish_summary(BODY, "runedeck/seer", 7, "runeseer[bot]")
+            SUMMARY.publish_summary(BODY, "modrail/seer", 7, "runeseer[bot]")
         self.assertEqual(run_gh.call_count, 1)
 
     @staticmethod
     def review_footer(run_id):
         return (
             "\n\n---\nNo open findings · Reviewed `01234567` · "
-            f"[review run](https://github.com/runedeck/seer/actions/runs/{run_id})"
+            f"[review run](https://github.com/modrail/seer/actions/runs/{run_id})"
         )
 
     @patch.object(SUMMARY, "run_gh")
@@ -1125,13 +1125,13 @@ class SummaryTests(unittest.TestCase):
         run_gh.side_effect = [read, live, read, write]
 
         action, comment_id = SUMMARY.publish_summary(
-            candidate, "runedeck/seer", 7, "runeseer[bot]"
+            candidate, "modrail/seer", 7, "runeseer[bot]"
         )
 
         self.assertEqual(action, "updated")
         self.assertEqual(comment_id, 9)
         self.assertIn(
-            "repos/runedeck/seer/issues/comments/9", run_gh.call_args_list[3].args[0]
+            "repos/modrail/seer/issues/comments/9", run_gh.call_args_list[3].args[0]
         )
 
     @patch.object(SUMMARY, "run_gh")
@@ -1152,7 +1152,7 @@ class SummaryTests(unittest.TestCase):
                 with self.assertRaisesRegex(SUMMARY.SummaryError, "already exists"):
                     SUMMARY.publish_summary(
                         BODY + self.review_footer(run_id),
-                        "runedeck/seer",
+                        "modrail/seer",
                         7,
                         "runeseer[bot]",
                     )
@@ -1180,7 +1180,7 @@ class SummaryTests(unittest.TestCase):
 
         with self.assertRaisesRegex(SUMMARY.SummaryError, "already exists"):
             SUMMARY.publish_summary(
-                BODY + self.review_footer(126), "runedeck/seer", 7, "runeseer[bot]"
+                BODY + self.review_footer(126), "modrail/seer", 7, "runeseer[bot]"
             )
         self.assertEqual(run_gh.call_count, 3)
 
@@ -1213,7 +1213,7 @@ class SummaryTests(unittest.TestCase):
                 run_gh.side_effect = [first_read, live, second_read]
                 with self.assertRaisesRegex(SUMMARY.SummaryError, "marker identity"):
                     SUMMARY.publish_summary(
-                        candidate, "runedeck/seer", 7, "runeseer[bot]"
+                        candidate, "modrail/seer", 7, "runeseer[bot]"
                     )
                 self.assertEqual(run_gh.call_count, 3)
 
@@ -1239,7 +1239,7 @@ class SummaryTests(unittest.TestCase):
         )
 
         selected = SUMMARY.find_summary_comment(
-            "runedeck/seer", 7, "runeseer[bot]", BASE
+            "modrail/seer", 7, "runeseer[bot]", BASE
         )
 
         self.assertEqual(selected["id"], 1)
@@ -1255,7 +1255,7 @@ class SummaryTests(unittest.TestCase):
         run_gh.side_effect = [read, live]
 
         with self.assertRaises(SUMMARY.SummaryError):
-            SUMMARY.publish_summary(BODY, "runedeck/seer", 7, "runeseer[bot]")
+            SUMMARY.publish_summary(BODY, "modrail/seer", 7, "runeseer[bot]")
         self.assertEqual(run_gh.call_count, 2)
 
     @patch.object(SUMMARY, "run_gh")
@@ -1264,7 +1264,7 @@ class SummaryTests(unittest.TestCase):
             args=[], returncode=1, stdout="", stderr="API failed"
         )
         with self.assertRaises(SUMMARY.SummaryError):
-            SUMMARY.publish_summary("body", "runedeck/seer", 7, "runeseer[bot]")
+            SUMMARY.publish_summary("body", "modrail/seer", 7, "runeseer[bot]")
 
 
 class WorkflowSourceTests(unittest.TestCase):
@@ -1595,7 +1595,7 @@ def thread_node(identifier, login, comment_id, *, path="src/lib.rs", line=7):
             "nodes": [
                 {
                     "databaseId": comment_id,
-                    "url": f"https://github.com/runedeck/deck/pull/7#discussion_r{comment_id}",
+                    "url": f"https://github.com/modrail/deck/pull/7#discussion_r{comment_id}",
                     "author": {"login": login},
                 }
             ]
@@ -1711,7 +1711,7 @@ class ControllerTests(unittest.TestCase):
         ledger = self.ledger(threads=[thread_node("PRRT_2", "cursor", 21)])
         data = verdict()
         data["generation"] = 1
-        with self.assertRaisesRegex(SUMMARY.SummaryError, "without a disposition: https://github.com/runedeck/deck/pull/7#discussion_r21"):
+        with self.assertRaisesRegex(SUMMARY.SummaryError, "without a disposition: https://github.com/modrail/deck/pull/7#discussion_r21"):
             SUMMARY.validate_verdict(data, SHA, 1, ledger=ledger)
         # A findings verdict leaves the thread open without failing.
         data["lane_judgments"] = [{
@@ -1870,7 +1870,7 @@ class ControllerTests(unittest.TestCase):
         ledger = self.ledger(threads=[node])
         self.assertIsNone(ledger["threads"][0]["comment_id"])
         data = {**verdict(), "generation": 1}
-        with self.assertRaisesRegex(SUMMARY.SummaryError, "without a disposition: https://github.com/runedeck/deck/pull/7#discussion_r71"):
+        with self.assertRaisesRegex(SUMMARY.SummaryError, "without a disposition: https://github.com/modrail/deck/pull/7#discussion_r71"):
             SUMMARY.validate_verdict(data, SHA, 1, ledger=ledger)
         data["dispositions"] = [{"thread_id": "PRRT_7", "disposition": "owner"}]
         disposed = SUMMARY.validate_verdict(data, SHA, 1, ledger=ledger)
@@ -1971,7 +1971,7 @@ class ControllerWorkflowSourceTests(unittest.TestCase):
 
 
 class ReliabilityTests(unittest.TestCase):
-    REPO = "runedeck/deck"
+    REPO = "modrail/deck"
     PR = 49
     AUTHOR = "runeseer[bot]"
     RUN_ID = 123
@@ -2043,11 +2043,11 @@ class ReliabilityTests(unittest.TestCase):
     def test_repository_owner_uses_the_last_catch_all_rule(self):
         codeowners = """* @OldOwner
 docs/** @DocsOwner
-* @runedeck/maintainers @N4M3Z @SecondOwner"""
+* @modrail/maintainers @N4M3Z @SecondOwner"""
         self.assertEqual(SUMMARY.repository_owner(codeowners), "@N4M3Z")
 
     def test_repository_owner_rejects_missing_or_team_only_catch_all(self):
-        for codeowners in ("docs/** @DocsOwner", "* @runedeck/maintainers"):
+        for codeowners in ("docs/** @DocsOwner", "* @modrail/maintainers"):
             with (
                 self.subTest(codeowners=codeowners),
                 self.assertRaises(SUMMARY.SummaryError),
@@ -2468,10 +2468,10 @@ docs/** @DocsOwner
         poisoned = (
             BODY.replace("round=1", "round=3").replace(
                 "**Looks good.** The change is correct.",
-                "**Looks good.** [review run](https://github.com/runedeck/deck/actions/runs/999999) is model prose.",
+                "**Looks good.** [review run](https://github.com/modrail/deck/actions/runs/999999) is model prose.",
             )
             + "\n\n---\nNo open findings · Reviewed `01234567` · "
-            + "[review run](https://github.com/runedeck/deck/actions/runs/124)"
+            + "[review run](https://github.com/modrail/deck/actions/runs/124)"
         )
         comment = {"id": 3, "user": {"login": self.AUTHOR}, "body": poisoned}
         result = self.completed(stdout=json.dumps(comment))
@@ -2489,7 +2489,7 @@ docs/** @DocsOwner
         return (
             BODY.replace("round=1", "round=3")
             + "\n\n---\nNo open findings · Reviewed `01234567` · "
-            + f"[review run](https://github.com/runedeck/deck/actions/runs/{run_id})"
+            + f"[review run](https://github.com/modrail/deck/actions/runs/{run_id})"
         )
 
     @patch.object(SUMMARY, "run_gh")
@@ -2725,7 +2725,7 @@ docs/** @DocsOwner
             ),
             (
                 "owner",
-                f"{SUMMARY.LEGACY_OWNER_ESCALATION_PREFIX}\n- `file.md:1`: Legacy decision",
+                "@runedeck, these findings need an owner decision before merge:\n- `file.md:1`: Legacy decision",
             ),
         )
         for notice_type, legacy_body in cases:

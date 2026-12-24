@@ -113,7 +113,7 @@ def check(conclusion="success", *, name=CHECK_NAME, app="macroscopeapp", head=HE
         "status": status,
         "conclusion": conclusion,
         "started_at": "2026-09-09T00:00:00Z",
-        "html_url": f"https://github.com/runedeck/example/check/{identifier}",
+        "html_url": f"https://github.com/modrail/example/check/{identifier}",
     }
 
 
@@ -132,7 +132,7 @@ class CascadeTests(unittest.TestCase):
         if event is None and "review" not in label_names:
             label_names.append("review")
         env.update(
-            REPO="runedeck/example", PR="7", HEAD_SHA=HEAD,
+            REPO="modrail/example", PR="7", HEAD_SHA=HEAD,
             IS_FORK=str(fork).lower(), GH_TOKEN="app-fixture",
             CALLER_TOKEN="workflow-fixture", CHECK_MACROSCOPE=check_name,
             POLL_ROUNDS_MACROSCOPE=str(poll_rounds), MOCK_HEAD=head,
@@ -153,7 +153,7 @@ class CascadeTests(unittest.TestCase):
         if event is not None:
             live = CASCADE.split("- id: live", 1)[1].split("run: |\n", 1)[1].split("\n            - id: runewright", 1)[0]
             live = textwrap.dedent(live).replace("${{ github.event.action }}", event)
-            live = live.replace("${{ github.repository }}", "runedeck/example")
+            live = live.replace("${{ github.repository }}", "modrail/example")
             live = live.replace("${{ github.event.pull_request.number }}", "7")
             # Execute the actual gate in its own step. A false output skips dispatch.
             body = (
@@ -304,7 +304,7 @@ class CascadeTests(unittest.TestCase):
         custom = check()
         custom["output"] = {
             "text": "> [!NOTE]\n> Your check run agent prompt is: "
-            "[`.macroscope/check-run-agents/correctness.md`](https://github.com/runedeck/example/blob/main/.macroscope/check-run-agents/correctness.md)"
+            "[`.macroscope/check-run-agents/correctness.md`](https://github.com/modrail/example/blob/main/.macroscope/check-run-agents/correctness.md)"
         }
         result, requests = self.run_cascade(runs=[custom])
         self.assert_stopped(result, requests)
@@ -358,8 +358,8 @@ class CascadeTests(unittest.TestCase):
             runs=[check("failure")], after_dispatch=[check("failure", identifier=2)],
         )
         self.assert_stopped(result, requests)
-        self.assertIn("workflow-fixture api -X POST repos/runedeck/example/issues/7/labels -f labels[]=issue:macroscope", requests)
-        self.assertNotIn("app-fixture api -X POST repos/runedeck/example/issues/7/labels -f labels[]=issue:macroscope", requests)
+        self.assertIn("workflow-fixture api -X POST repos/modrail/example/issues/7/labels -f labels[]=issue:macroscope", requests)
+        self.assertNotIn("app-fixture api -X POST repos/modrail/example/issues/7/labels -f labels[]=issue:macroscope", requests)
 
     def test_newer_failure_supersedes_earlier_success_on_same_head(self):
         result, requests = self.run_cascade(
@@ -468,7 +468,7 @@ class CascadeTests(unittest.TestCase):
         self.assertEqual(result.fixture_events.count("labeled:review:macroscope"), 1)
         self.assertLess(result.fixture_events.index("unlabeled:review:macroscope"),
                         result.fixture_events.index("labeled:review:macroscope"))
-        self.assertIn("workflow-fixture api -X DELETE repos/runedeck/example/issues/7/labels/review%3Amacroscope", requests)
+        self.assertIn("workflow-fixture api -X DELETE repos/modrail/example/issues/7/labels/review%3Amacroscope", requests)
         self.assertIn("labels[]=review:runeseer", requests)
 
     def test_existing_blocker_prevents_failed_provider_redispatch(self):
@@ -571,7 +571,7 @@ class CascadeTests(unittest.TestCase):
                         result.fixture_events.index("labeled:review:runeseer"))
         self.assertLess(result.fixture_events.index("labeled:review:runeseer"),
                         result.fixture_events.index("unlabeled:review"))
-        self.assertIn("workflow-fixture api -X DELETE repos/runedeck/example/issues/7/labels/review%3Aruneseer", requests)
+        self.assertIn("workflow-fixture api -X DELETE repos/modrail/example/issues/7/labels/review%3Aruneseer", requests)
         self.assertNotIn("app-fixture api -X DELETE", requests)
 
     def test_runeseer_rearm_delete_failure_preserves_entry(self):
@@ -638,7 +638,7 @@ class CursorTests(unittest.TestCase):
                    labels=("review:cursor",), label_pages=None, label_error=""):
         env = os.environ.copy()
         env.update(
-            REPO="runedeck/example",
+            REPO="modrail/example",
             PR="7",
             HEAD_SHA=HEAD,
             GH_TOKEN="workflow-fixture",
@@ -711,7 +711,7 @@ gh() {
     def test_cursor_final_authorization_reads_all_label_pages(self):
         result, requests = self.run_summon(label_pages=[("area:docs",), ("review:cursor",)])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("workflow-fixture api --paginate repos/runedeck/example/issues/7/labels?per_page=100", requests)
+        self.assertIn("workflow-fixture api --paginate repos/modrail/example/issues/7/labels?per_page=100", requests)
         self.assertIn("-X POST", requests)
 
     def test_cursor_label_read_failure_preserves_request(self):

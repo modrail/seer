@@ -193,7 +193,7 @@ jobs:
                   workflow_sha="${{ job.workflow_sha }}"
                   [ -n "$workflow_sha" ] || { echo "could not resolve the reusable workflow revision"; exit 1; }
                   temporary_formatter=$(mktemp)
-                  gh api "repos/runedeck/seer/contents/.github/scripts/runeseer_summary.py?ref=$workflow_sha" \
+                  gh api "repos/modrail/seer/contents/.github/scripts/runeseer_summary.py?ref=$workflow_sha" \
                       -H 'Accept: application/vnd.github.raw+json' > "$temporary_formatter"
                   python3 -m py_compile "$temporary_formatter"
                   sudo install -o root -g root -m 0555 "$temporary_formatter" "$RUNESEER_FORMATTER"
@@ -518,10 +518,10 @@ jobs:
                       case "$(cat "$work/lanes.err")" in
                           *'HTTP 404'*)
                               [ -n "$WORKFLOW_SHA" ] || { echo "could not resolve the reusable workflow revision for the lane table"; exit 1; }
-                              gh api "repos/runedeck/seer/contents/.github/lanes.json?ref=$WORKFLOW_SHA" \
+                              gh api "repos/modrail/seer/contents/.github/lanes.json?ref=$WORKFLOW_SHA" \
                                   -H 'Accept: application/vnd.github.raw+json' > "$work/lanes.json" \
-                                  || { echo "could not read the lane table from $REPO@$DEFAULT_BRANCH or runedeck/seer@$WORKFLOW_SHA; rerun the check"; exit 1; }
-                              echo "lane table: $REPO@$DEFAULT_BRANCH has no $LANE_TABLE_PATH; using runedeck/seer@${WORKFLOW_SHA:0:12}"
+                                  || { echo "could not read the lane table from $REPO@$DEFAULT_BRANCH or modrail/seer@$WORKFLOW_SHA; rerun the check"; exit 1; }
+                              echo "lane table: $REPO@$DEFAULT_BRANCH has no $LANE_TABLE_PATH; using modrail/seer@${WORKFLOW_SHA:0:12}"
                               ;;
                           *)
                               echo "could not read the lane table from $DEFAULT_BRANCH: $(cat "$work/lanes.err"); rerun the check"
@@ -2042,7 +2042,7 @@ jobs:
                       workflow_sha="${{ job.workflow_sha }}"
                       [ -n "$workflow_sha" ] || return 1
                       temporary_formatter=$(mktemp) || return 1
-                      if gh api "repos/runedeck/seer/contents/.github/scripts/runeseer_summary.py?ref=$workflow_sha" \
+                      if gh api "repos/modrail/seer/contents/.github/scripts/runeseer_summary.py?ref=$workflow_sha" \
                           -H 'Accept: application/vnd.github.raw+json' > "$temporary_formatter" \
                           && python3 -m py_compile "$temporary_formatter" \
                           && sudo install -o root -g root -m 0555 \

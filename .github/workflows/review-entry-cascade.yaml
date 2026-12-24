@@ -59,7 +59,7 @@ jobs:
     cascade:
         needs: release
         if: '!cancelled() && github.event.pull_request.draft == false && (github.event.action == ''opened'' || (github.event.action == ''labeled'' && github.event.label.name == ''review'') || (github.event.action == ''ready_for_review'' && needs.release.outputs.summoned == ''true''))'
-        uses: runedeck/seer/.github/workflows/review-cascade.yaml@main
+        uses: modrail/seer/.github/workflows/review-cascade.yaml@main
         with:
             macroscope_correctness_check: ${{ vars.MACROSCOPE_CORRECTNESS_CHECK }}
         secrets:
