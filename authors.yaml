@@ -1,7 +1,7 @@
 # Commit attribution policy. Human identities and vendor aliases stay explicit.
-# Model identities use matching IDs and an approved harness domain.
-# See docs/specs/commit-attribution/spec.md for the contract.
+# See docs/specs/machine-commit-attribution/spec.md and https://github.com/modrail/seer/blob/647ded5a3d613b62d34ff91c9a0f5eb315a3212e/scripts/author-identity.py#L159-L170
 authors:
+    - Codex GPT 6.3 Astra (gpt-6.3-astra) <354270077+abominable-intelligence@users.noreply.github.com>
     - Martin Zeman <N4M3Z@users.noreply.github.com>
     - Claude (claude) <claude@claude.noreply.nexus.local>
     - Claude Fable 5 (claude-fable-5) <claude-fable-5@claude.noreply.nexus.local>
