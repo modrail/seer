@@ -31,6 +31,7 @@ class Policy:
 MODEL_ID = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*\Z", re.ASCII)
 HARNESS = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z", re.ASCII)
 DOMAIN_SUFFIX = ".noreply.nexus.local"
+MACHINE_ADDRESS = "354270077+abominable-intelligence@users.noreply.github.com"
 LEGACY_MODELS = {
     "claude-fable-51m": "claude-fable-5",
     "claude-opus-51m": "claude-opus-5",
@@ -58,7 +59,7 @@ def _address(identity: str) -> tuple[str, str, str]:
     return match[1], match[2], match[3]
 
 
-def _raw_model(identity: str) -> tuple[str, str]:
+def _raw_model(identity: str, *, authors: tuple[str, ...] = ()) -> tuple[str, str]:
     name, local, domain = _address(identity)
     match = re.fullmatch(r"(.+) \(([^()]*)\)", name)
     if not match or not match[1].strip() or match[1] != match[1].strip():
@@ -66,14 +67,15 @@ def _raw_model(identity: str) -> tuple[str, str]:
             "model identity must include a final parenthesized model ID"
         )
     model = canonical_model_id(match[2])
+    raw = match[2].removesuffix("[1m]")
+    if f"{local}@{domain}" == MACHINE_ADDRESS and identity in authors:
+        harness = match[1].partition(" ")[0].lower()
+        if not HARNESS.fullmatch(harness) or display_name(raw, harness) != match[1]:
+            raise IdentityError("machine author must use the harness and model name")
+        return harness + DOMAIN_SUFFIX, raw
     if canonical_model_id(local) != model:
         raise IdentityError("display model ID and address model ID must match")
-    return domain, match[2].removesuffix("[1m]")
-
-
-def _model(identity: str) -> tuple[str, str]:
-    domain, model = _raw_model(identity)
-    return domain, canonical_model_id(model)
+    return domain, raw
 
 
 def _valid_domain(domain: str) -> bool:
@@ -125,7 +127,7 @@ def parse_policy(text: str) -> Policy:
                     raise IdentityError(
                         "listed model identity has an invalid harness domain"
                     )
-                _model(identity)
+                _raw_model(identity)
         except IdentityError as error:
             raise PolicyError(f"invalid listed identity: {error}") from error
     if set(lists["authors"]) & set(lists.get("trailers", [])):
@@ -165,7 +167,7 @@ def validate_identity(policy: Policy, identity: str, *, trailer: bool = False) -
         if trailer:
             return
         raise IdentityError("a trailer-only alias cannot be the commit author")
-    domain, _ = _model(identity)
+    domain, _ = _raw_model(identity)
     if domain not in policy.model_domains:
         raise IdentityError("model domain is not trusted by the policy")
 
@@ -174,11 +176,11 @@ def identity_key(policy: Policy, identity: str) -> tuple[str, ...]:
     """Return a canonical key for a valid author or contributor identity."""
     validate_identity(policy, identity, trailer=True)
     try:
-        domain, model = _model(identity)
+        domain, model = _raw_model(identity, authors=policy.authors)
     except IdentityError:
         return "exact", identity
     if _valid_domain(domain):
-        return "model", domain, model
+        return "model", domain, canonical_model_id(model)
     return "exact", identity
 
 
@@ -194,7 +196,7 @@ def resolve_identity(policy: Policy, model: str, harness: str = "") -> str:
     matched_domains = set()
     for identity in policy.authors:
         try:
-            listed_domain, listed_raw = _raw_model(identity)
+            listed_domain, listed_raw = _raw_model(identity, authors=policy.authors)
             if canonical_model_id(listed_raw) == model and (
                 not harness or listed_domain == domain
             ):
