@@ -26,11 +26,15 @@ class Policy:
     authors: tuple[str, ...]
     trailers: tuple[str, ...] = ()
     model_domains: tuple[str, ...] = ()
+    machine_addresses: tuple[str, ...] = ()
 
 
 MODEL_ID = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*\Z", re.ASCII)
 HARNESS = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z", re.ASCII)
 DOMAIN_SUFFIX = ".noreply.nexus.local"
+MACHINE_ADDRESS = re.compile(
+    r"[0-9]+\+[a-zA-Z0-9-]+@users\.noreply\.github\.com\Z", re.ASCII
+)
 LEGACY_MODELS = {
     "claude-fable-51m": "claude-fable-5",
     "claude-opus-51m": "claude-opus-5",
@@ -58,22 +62,47 @@ def _address(identity: str) -> tuple[str, str, str]:
     return match[1], match[2], match[3]
 
 
-def _raw_model(identity: str) -> tuple[str, str]:
-    name, local, domain = _address(identity)
+def _named_model(name: str) -> str:
+    """Return the model ID that ends a display name, as written."""
     match = re.fullmatch(r"(.+) \(([^()]*)\)", name)
     if not match or not match[1].strip() or match[1] != match[1].strip():
         raise IdentityError(
             "model identity must include a final parenthesized model ID"
         )
-    model = canonical_model_id(match[2])
-    if canonical_model_id(local) != model:
+    return match[2]
+
+
+def _raw_model(identity: str) -> tuple[str, str]:
+    name, local, domain = _address(identity)
+    named = _named_model(name)
+    if canonical_model_id(local) != canonical_model_id(named):
         raise IdentityError("display model ID and address model ID must match")
-    return domain, match[2].removesuffix("[1m]")
+    return domain, named.removesuffix("[1m]")
 
 
 def _model(identity: str) -> tuple[str, str]:
     domain, model = _raw_model(identity)
     return domain, canonical_model_id(model)
+
+
+def _machine_model(policy: Policy, identity: str) -> tuple[str, str] | None:
+    """Return the address and model of an identity on a trusted machine account."""
+    name, local, domain = _address(identity)
+    address = f"{local}@{domain}"
+    if address not in policy.machine_addresses:
+        return None
+    return address, canonical_model_id(_named_model(name))
+
+
+def _machine_rule(identity: str) -> str | None:
+    """Return the address of an `Any Model (*) <address>` entry."""
+    name, local, domain = _address(identity)
+    if not name.endswith(" (*)"):
+        return None
+    address = f"{local}@{domain}"
+    if not MACHINE_ADDRESS.fullmatch(address):
+        raise IdentityError("'(*)' needs a numbered GitHub noreply address")
+    return address
 
 
 def _valid_domain(domain: str) -> bool:
@@ -126,6 +155,8 @@ def parse_policy(text: str) -> Policy:
                         "listed model identity has an invalid harness domain"
                     )
                 _model(identity)
+            if _machine_rule(identity) and identity not in lists["authors"]:
+                raise IdentityError("'(*)' is allowed only under authors")
         except IdentityError as error:
             raise PolicyError(f"invalid listed identity: {error}") from error
     if set(lists["authors"]) & set(lists.get("trailers", [])):
@@ -144,8 +175,12 @@ def parse_policy(text: str) -> Policy:
         )
     if any(not _valid_domain(domain) for domain in domains):
         raise PolicyError("model domains must use '<harness>.noreply.nexus.local'")
+    rules = {author: _machine_rule(author) for author in lists["authors"]}
     return Policy(
-        tuple(lists["authors"]), tuple(lists.get("trailers", [])), tuple(domains)
+        tuple(author for author, address in rules.items() if not address),
+        tuple(lists.get("trailers", [])),
+        tuple(domains),
+        tuple(dict.fromkeys(address for address in rules.values() if address)),
     )
 
 
@@ -154,6 +189,23 @@ def load_policy(path: str | Path) -> Policy:
         return parse_policy(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeError) as error:
         raise PolicyError(f"cannot read policy: {error}") from error
+
+
+def merge_policies(policies: list[Policy]) -> Policy:
+    """Accept what any trusted policy accepts. An author entry beats a trailer."""
+
+    def union(field: str) -> tuple[str, ...]:
+        return tuple(
+            dict.fromkeys(entry for policy in policies for entry in getattr(policy, field))
+        )
+
+    authors = union("authors")
+    return Policy(
+        authors,
+        tuple(entry for entry in union("trailers") if entry not in authors),
+        union("model_domains"),
+        union("machine_addresses"),
+    )
 
 
 def validate_identity(policy: Policy, identity: str, *, trailer: bool = False) -> None:
@@ -165,6 +217,8 @@ def validate_identity(policy: Policy, identity: str, *, trailer: bool = False) -
         if trailer:
             return
         raise IdentityError("a trailer-only alias cannot be the commit author")
+    if _machine_model(policy, identity):
+        return
     domain, _ = _model(identity)
     if domain not in policy.model_domains:
         raise IdentityError("model domain is not trusted by the policy")
@@ -174,9 +228,12 @@ def identity_key(policy: Policy, identity: str) -> tuple[str, ...]:
     """Return a canonical key for a valid author or contributor identity."""
     validate_identity(policy, identity, trailer=True)
     try:
-        domain, model = _model(identity)
+        machine = _machine_model(policy, identity)
+        domain, model = machine or _model(identity)
     except IdentityError:
         return "exact", identity
+    if machine:
+        return "model", domain, model
     if _valid_domain(domain):
         return "model", domain, model
     return "exact", identity
@@ -206,6 +263,18 @@ def resolve_identity(policy: Policy, model: str, harness: str = "") -> str:
             continue
     if not harness and len(matched_domains) > 1:
         raise IdentityError("provide a harness when a model matches multiple harnesses")
+    if policy.machine_addresses:
+        if not harness and matched_domains:
+            (domain,) = matched_domains
+            harness = domain.removesuffix(DOMAIN_SUFFIX)
+        if not harness:
+            raise IdentityError("provide a harness for a machine account identity")
+        if domain not in policy.model_domains:
+            raise IdentityError("model domain is not trusted by the policy")
+        if len(policy.machine_addresses) > 1:
+            raise IdentityError("the policy lists several machine accounts")
+        name = f"{display_name(model, harness)} ({model})"
+        return f"{name} <{policy.machine_addresses[0]}>"
     matches = exact_matches or matches
     if len(matches) > 1:
         raise IdentityError("model and harness match multiple listed identities")
@@ -246,7 +315,9 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("check-policy", "validate", "key", "resolve"):
         command = commands.add_parser(name, allow_abbrev=False)
-        command.add_argument("--policy", required=True)
+        command.add_argument(
+            "--policy", required=True, action="append", help="repeat to add a policy"
+        )
         if name in {"validate", "key"}:
             command.add_argument("--identity", required=True)
         if name == "validate":
@@ -256,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--harness", default="")
     args = parser.parse_args(argv)
     try:
-        policy = load_policy(args.policy)
+        policy = merge_policies([load_policy(path) for path in args.policy])
         if args.command == "validate":
             validate_identity(policy, args.identity, trailer=args.trailer)
         elif args.command == "key":

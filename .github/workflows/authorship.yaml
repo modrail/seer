@@ -1,0 +1,62 @@
+name: Authorship
+
+# Reusable body of the commit author check. Callers trigger it on
+# pull_request_target and grant contents: read. The checker and the shared
+# author list come from this workflow's own revision, and the caller adds its
+# own authors.yaml from the pull request base. The head supplies commit
+# metadata only, and nothing from it runs:
+# https://docs.github.com/en/actions/reference/security/secure-use
+on:
+    workflow_call: {}
+
+permissions:
+    contents: read
+
+jobs:
+    authorship:
+        name: ci/authorship
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            # nosemgrep: yaml.github-actions.security.pull-request-target-code-checkout.pull-request-target-code-checkout
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+              with:
+                  ref: ${{ github.event.pull_request.base.sha }}
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: Fetch the shared checker
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  WORKFLOW_SHA: ${{ job.workflow_sha }}
+              run: |
+                  set -euo pipefail
+                  [ -n "$WORKFLOW_SHA" ] || { echo "could not resolve the reusable workflow revision"; exit 1; }
+                  mkdir "$RUNNER_TEMP/authorship"
+                  for path in scripts/check-authorship scripts/author-identity.py authors.yaml; do
+                      gh api "repos/modrail/seer/contents/$path?ref=$WORKFLOW_SHA" \
+                          -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/authorship/${path##*/}"
+                  done
+
+            - name: Verify commit authorship
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: |
+                  set -euo pipefail
+                  git -c credential.https://github.com.helper='!gh auth git-credential' \
+                      fetch --quiet origin "pull/$PR_NUMBER/head"
+                  checked_out=$(git rev-parse HEAD) \
+                      || { echo "could not resolve the checked-out base"; exit 1; }
+                  [ "$checked_out" = "$BASE_SHA" ] \
+                      || { echo "the trusted checkout does not match the pull request base"; exit 1; }
+                  range_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA") \
+                      || { echo "could not resolve the merge base; deepen the fetch and rerun"; exit 1; }
+                  policies=(--authors-file "$RUNNER_TEMP/authorship/authors.yaml")
+                  if [ -f authors.yaml ]; then
+                      policies+=(--authors-file authors.yaml)
+                  fi
+                  bash "$RUNNER_TEMP/authorship/check-authorship" \
+                      --from-ref "$range_base" --to-ref "$HEAD_SHA" "${policies[@]}"

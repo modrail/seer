@@ -1,16 +1,19 @@
 #!/bin/bash
 # Check commit attribution with the trusted base policy.
-# CI supplies its base policy path. Local checks read origin/main.
+# CI supplies its policy paths. Local checks read origin/main and the shared
+# list: https://github.com/modrail/seer/blob/main/authors.yaml
 set -o pipefail
 
 from="${PRE_COMMIT_FROM_REF:-}"
 to="${PRE_COMMIT_TO_REF:-${GITLEAKS_PUSH_TO_REF:-HEAD}}"
-authors_file=""
+policies=()
+authors_source=""
+shared_policy=https://raw.githubusercontent.com/modrail/seer/main/authors.yaml
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 helper="$script_dir/author-identity.py"
 
 usage() {
-    echo "usage: scripts/check-authorship [--from-ref <commit>] [--to-ref <commit>] [--authors-file <path>]" >&2
+    echo "usage: scripts/check-authorship [--from-ref <commit>] [--to-ref <commit>] [--authors-file <path>]..." >&2
     exit 2
 }
 
@@ -28,35 +31,48 @@ while [ "$#" -gt 0 ]; do
             ;;
         --authors-file)
             [ "$#" -ge 2 ] || usage
-            authors_file=$2
+            policies+=(--policy "$2")
+            authors_source="${authors_source:+$authors_source or }$2"
             shift 2
             ;;
         *) usage ;;
     esac
 done
 
-if [ -n "$authors_file" ]; then
-    authors_source=$authors_file
-else
+if [ "${#policies[@]}" -eq 0 ]; then
     authors_file=$(mktemp) || exit 1
-    trap 'rm -f -- "$authors_file"' EXIT
+    shared_file=$(mktemp) || exit 1
+    trap 'rm -f -- "$authors_file" "$shared_file"' EXIT
     trap 'exit 1' HUP INT TERM
     if git cat-file -e 'origin/main:authors.yaml' 2>/dev/null; then
         authors_source="origin/main:authors.yaml"
     else
-        # First adoption: the trusted base has no policy yet, because this
-        # very range adds it. The policy under check is then the target's
-        # own, which every later push judges against origin/main. Said
-        # aloud so a log never shows a silent self-judgment.
+        # A first adoption has no trusted list yet, so the target's own list
+        # judges it, and the log says so:
+        # https://github.com/modrail/skeleton/tree/main/docs/decisions
         git cat-file -e 'origin/main^{commit}' 2>/dev/null \
             || { echo "check-authorship: cannot resolve origin/main. Fetch origin/main."; exit 1; }
-        authors_source="$to:authors.yaml"
-        echo "check-authorship: origin/main has no authors.yaml; first adoption is judged by $authors_source"
+        if git cat-file -e "$to:authors.yaml" 2>/dev/null; then
+            authors_source="$to:authors.yaml"
+            echo "check-authorship: origin/main has no authors.yaml; first adoption is judged by $authors_source"
+        fi
     fi
-    git show "$authors_source" > "$authors_file" \
-        || { echo "check-authorship: cannot read $authors_source. Fetch origin/main."; exit 1; }
+    if [ -n "$authors_source" ]; then
+        git show "$authors_source" > "$authors_file" \
+            || { echo "check-authorship: cannot read $authors_source. Fetch origin/main."; exit 1; }
+        policies=(--policy "$authors_file")
+    fi
+    if curl -fsSL --proto '=https' --max-time 10 -o "$shared_file" "$shared_policy" 2>/dev/null \
+        && python3 "$helper" check-policy --policy "$shared_file"; then
+        policies+=(--policy "$shared_file")
+        authors_source="${authors_source:+$authors_source or }$shared_policy"
+    else
+        [ -n "$authors_source" ] \
+            || { echo "check-authorship: no authors.yaml here, and cannot use $shared_policy"; exit 1; }
+        echo "check-authorship: cannot use $shared_policy; using $authors_source alone"
+    fi
 fi
-python3 "$helper" check-policy --policy "$authors_file" || exit $?
+python3 "$helper" check-policy "${policies[@]}" || exit $?
 
 to_commit=$(git rev-parse --verify "$to^{commit}" 2>/dev/null) \
     || { echo "check-authorship: cannot resolve target commit $to"; exit 1; }
@@ -94,8 +110,8 @@ while IFS= read -r commit; do
     author=$(git show -s --format='%an <%ae>' "$commit") \
         || { echo "$commit: cannot read author"; exit 1; }
     author_key=""
-    if python3 "$helper" validate --policy "$authors_file" --identity "$author"; then
-        author_key=$(python3 "$helper" key --policy "$authors_file" --identity "$author") || exit 1
+    if python3 "$helper" validate "${policies[@]}" --identity "$author"; then
+        author_key=$(python3 "$helper" key "${policies[@]}" --identity "$author") || exit 1
     else
         echo "$commit: author '$author' does not satisfy $authors_source"
         failures=1
@@ -104,8 +120,8 @@ while IFS= read -r commit; do
         || { echo "$commit: cannot read Co-Authored-By trailers"; exit 1; }
     while IFS= read -r trailer; do
         [ -n "$trailer" ] || continue
-        if python3 "$helper" validate --policy "$authors_file" --identity "$trailer" --trailer; then
-            trailer_key=$(python3 "$helper" key --policy "$authors_file" --identity "$trailer") || exit 1
+        if python3 "$helper" validate "${policies[@]}" --identity "$trailer" --trailer; then
+            trailer_key=$(python3 "$helper" key "${policies[@]}" --identity "$trailer") || exit 1
             if [ "$trailer_key" = "$author_key" ]; then
                 echo "$commit: author repeated as Co-Authored-By"
                 failures=1

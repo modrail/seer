@@ -7,6 +7,7 @@ All notable changes to Rune Seer are documented here, following [Keep a Changelo
 ### Added
 
 - Initial repository layout.
+- Add the shared commit author check, `authorship.yaml`, and one author entry that accepts every model on the machine account.
 
 ### Changed
 
