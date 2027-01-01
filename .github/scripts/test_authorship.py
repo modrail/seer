@@ -111,6 +111,11 @@ class AuthorshipWorkflowTests(unittest.TestCase):
         passed, output = self.check(LOCAL, base_policy=f"authors:\n    - {LOCAL}\n")
         self.assertTrue(passed, output)
 
+    def test_a_trailer_entry_in_the_base_list_does_not_block_a_shared_author(self):
+        policy = f"authors:\n    - {LOCAL}\ntrailers:\n    - {OPUS}\n"
+        passed, output = self.check(OPUS, base_policy=policy)
+        self.assertTrue(passed, output)
+
     def test_the_head_cannot_add_its_own_author(self):
         passed, output = self.check(LOCAL, head_policy=f"authors:\n    - {LOCAL}\n")
         self.assertFalse(passed, output)

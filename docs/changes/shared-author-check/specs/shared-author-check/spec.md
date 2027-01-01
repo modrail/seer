@@ -9,6 +9,11 @@ The workflow MUST take the checker and the shared author list from its own revis
 - **WHEN** the base `authors.yaml` lists an author whom the shared list does not name
 - **THEN** commits by that author pass in that repository
 
+#### Scenario: Lists disagree about an author
+
+- **WHEN** one list accepts an author and the other names that identity only under `trailers:`
+- **THEN** commits by that author pass
+
 #### Scenario: Head adds its own author
 
 - **WHEN** a pull request adds an author to `authors.yaml` and commits as that author

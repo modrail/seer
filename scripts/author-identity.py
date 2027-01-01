@@ -192,17 +192,25 @@ def load_policy(path: str | Path) -> Policy:
 
 
 def merge_policies(policies: list[Policy]) -> Policy:
-    """Accept what any trusted policy accepts. An author entry beats a trailer."""
+    """Accept what any trusted policy accepts, in either role."""
 
     def union(field: str) -> tuple[str, ...]:
         return tuple(
             dict.fromkeys(entry for policy in policies for entry in getattr(policy, field))
         )
 
-    authors = union("authors")
+    def can_author(identity: str) -> bool:
+        for policy in policies:
+            try:
+                validate_identity(policy, identity)
+                return True
+            except IdentityError:
+                continue
+        return False
+
     return Policy(
-        authors,
-        tuple(entry for entry in union("trailers") if entry not in authors),
+        union("authors"),
+        tuple(entry for entry in union("trailers") if not can_author(entry)),
         union("model_domains"),
         union("machine_addresses"),
     )
