@@ -32,6 +32,7 @@ rules:
         # the action-pinning check in quality.yaml; zizmor cannot express
         # that policy, so the files carry ignores.
         ignore:
+            - attestations.yaml
             - autofix-comment.yaml
             - autofix-suggest.yaml
             - congrats.yaml

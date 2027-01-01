@@ -39,6 +39,8 @@ Runeseer remains the adjudicating lane.
 
 A repository subscribes through workflow files: GitHub triggers only what exists in a repo's own `.github/workflows/`, so each repo carries a stub per lane that delegates with `uses: runedeck/seer/.github/workflows/<lane>.yaml@main`. Callers own the triggers, the concurrency, and the permissions. Bodies own the logic and declare the secrets they need explicitly. First-party references ride `@main`: the trust boundary is push access to this repository, and its rulesets and history answer for every lane.
 
+The commit author check, `authorship.yaml`, works the same way. [authors.yaml](authors.yaml) in this repository is the shared list, and a caller adds its own people in its own `authors.yaml`.
+
 Pass the trusted `MACROSCOPE_CORRECTNESS_CHECK` repository variable to the `macroscope_correctness_check` input.
 The value must identify the observed core correctness check, not an approvability or custom-agent check.
 An empty value blocks the cascade with a configuration error. [INSTALL.md](INSTALL.md) describes the required provider verification.
